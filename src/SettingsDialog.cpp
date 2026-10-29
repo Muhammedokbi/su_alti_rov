@@ -97,7 +97,7 @@ SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
     // ---- Torpido ----
     QGroupBox *torpedo_group = new QGroupBox("Torpido (ESC bazlı, bağlantı/ARM sonrası ESP32'ye gönderilir)");
     QGridLayout *torpedo_grid = new QGridLayout(torpedo_group);
-    torpedo_grid->addWidget(new QLabel("Min (ARM):"), 0, 1);
+    torpedo_grid->addWidget(new QLabel("Min (uyumluluk):"), 0, 1);
     torpedo_grid->addWidget(new QLabel("Nötr:"), 0, 2);
     torpedo_grid->addWidget(new QLabel("Max (ileri/ateş):"), 0, 3);
     for (int i = 0; i < 3; ++i) {
@@ -133,8 +133,9 @@ SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
     QLabel *note = new QLabel("Not: kamera IP değişikliği anında uygulanır; köprü IP/port "
                               "değişikliği bir sonraki bağlanmada geçerli olur. Torpido darbeleri "
                               "yalnızca Ana ROV'a bağlıyken, kaydedilince ESP32'ye gönderilir. "
-                              "Min ARM darbesidir; ters yön Max değerinin nötr etrafında "
-                              "yansıtılmasıyla hesaplanır.");
+                              "Bağlantı/ARM sırasında torpidolar nötrde tutulur; Min alanı eski "
+                              "ayar dosyalarıyla uyumluluk için saklanır ve çıkışa uygulanmaz. "
+                              "Ters yön Max değerinin nötr etrafında yansıtılmasıyla hesaplanır.");
     note->setWordWrap(true);
     note->setStyleSheet("color: gray; font-size: 11px;");
     root->addWidget(note);

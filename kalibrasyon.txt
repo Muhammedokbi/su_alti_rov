@@ -10,7 +10,8 @@
 #   include/MotorMixer.hpp ve include/RovSettings.hpp
 #     Ana uygulamanın motor karışımı/nötr varsayılanları.
 #   SuAltiEsp32AnaRov/AnaRovBeyin/AnaRovBeyin.ino
-#     torpedoArmLowUs, torpedoNeutralUs, torpedoFireUs varsayılanları.
+#     torpedoNeutralUs ve torpedoFireUs varsayılanları.
+# Torpido min alanı eski protokol uyumluluğu içindir; bağlantı/ARM'da çıkışa uygulanmaz.
 # Motor firmware sınırları: 1295..1600 us. Torpido darbeleri 1000..2000 us.
 #
 # --- Motorlar ---

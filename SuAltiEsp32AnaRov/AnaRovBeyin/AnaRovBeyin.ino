@@ -185,7 +185,7 @@ RovState state = DISARMED;
 // Varsayilanlar eski sabit degerlerle BIREBIR AYNI: GUI'nin RovSettings::torpedoMinUs/
 // torpedoNeutralUs/torpedoMaxUs alanlariyla da eslesmeli (bkz. RovSettings.hpp) -
 // GUI baglanip TCFG gondermeden once ESP32 zaten bu degerlerle calisir.
-uint16_t torpedoArmLowUs[3] = {1476, 1487, 1487};
+// Eski TCFG protokolundaki Min alanı kabul edilir ama çıkışa uygulanmaz.
 uint16_t torpedoNeutralUs[3] = {1487, 1487, 1487};
 uint16_t torpedoFireUs[3] = {1642, 1642, 1880};
 
@@ -196,8 +196,6 @@ unsigned long torpedoCooldownUntil = 0;
 int torpedoFiringPin = -1;
 int torpedoFiringIndex = -1;
 unsigned long torpedoPulseOffAt = 0;
-bool torpedoArmLowActive = false;    // startTorpedoArmSequence() dusuk darbeyi tutuyor mu
-unsigned long torpedoArmLowUntil = 0;
 bool torpedoAttached[3] = {false, false, false};
 
 // Ana motorlardaki usToDuty()'den ayri tutuluyor cunku torpedoFireUs (varsayilan
@@ -270,24 +268,17 @@ void updateTorpedoPulse() {
     }
 }
 
-// Torpido ESC'lerini torpedoArmLowUs'a ceker (delay() YOK - serviceTorpedoArm()
-// ARM_HOLD_MS sonra torpedoNeutralUs'a geri cekene kadar bekletir). Acilista
-// (setup()) VE ana 8 ESC arm islemini bitirdiginde (finishArming()) cagirilir:
-// 8 ESC'nin ayni anda cektigi arm/baslangic akimi ortak guc hattinda gerilim
-// dususu yaratip torpido ESC'lerini arm durumundan cikarabiliyor - bu yuzden
-// ana ESC'ler arm'i tamamladiginda torpido ESC'leri de guvenlik icin yeniden
-// arm sirasindan gecirilir.
-void startTorpedoArmSequence() {
+// Baglanti/acilis ve ana motor ARM islemi sirasinda torpidolari hareket
+// ettirecek min/geri darbesi gonderme. PWM baglaninca dogrudan nötrde tut.
+void attachTorpedosAtNeutral() {
     if (torpedoFiringPin != -1) return; // ates alan bir torpido varken dokunma
     for (int i = 0; i < 3; i++) {
         if (!torpedoAttached[i]) {
             ledcAttach(torpedoPins[i], PWM_FREQ_HZ, PWM_RES);
             torpedoAttached[i] = true;
         }
-        ledcWrite(torpedoPins[i], torpedoUsToDuty(torpedoArmLowUs[i]));
+        ledcWrite(torpedoPins[i], torpedoUsToDuty(torpedoNeutralUs[i]));
     }
-    torpedoArmLowUntil = millis() + ARM_HOLD_MS;
-    torpedoArmLowActive = true;
 }
 
 void detachTorpedos() {
@@ -297,22 +288,6 @@ void detachTorpedos() {
     }
     torpedoFiringPin = -1;
     torpedoFiringIndex = -1;
-    torpedoArmLowActive = false;
-}
-
-// loop() icinden her turda cagirilir - startTorpedoArmSequence()'in basladigi
-// dusuk-darbe bekletmesini ARM_HOLD_MS sonunda torpedoNeutralUs'a tamamlar.
-// fireTorpedo() bu bekleme penceresi icinde cagrilirsa ates alan pin atlanir -
-// aksi halde bu fonksiyon TORPEDO_PULSE_MS henuz dolmadan ates darbesini
-// notre cekip atisi yarida keserdi.
-void serviceTorpedoArm() {
-    if (torpedoArmLowActive && millis() >= torpedoArmLowUntil) {
-        for (int i = 0; i < 3; i++) {
-            if (torpedoPins[i] == torpedoFiringPin) continue;
-            ledcWrite(torpedoPins[i], torpedoUsToDuty(torpedoNeutralUs[i]));
-        }
-        torpedoArmLowActive = false;
-    }
 }
 
 void handleTorpedoConfig(const String &line) {
@@ -331,9 +306,13 @@ void handleTorpedoConfig(const String &line) {
         return;
     }
     for (int i = 0; i < 3; i++) {
-        torpedoArmLowUs[i]  = (uint16_t)vals[i * 3];
+        // vals[i * 3] eski protokoldeki ARM/min darbesi; uyumluluk icin oku,
+        // fakat artik fiziksel cikisa uygulama.
         torpedoNeutralUs[i] = (uint16_t)vals[i * 3 + 1];
         torpedoFireUs[i]    = (uint16_t)vals[i * 3 + 2];
+        if (torpedoAttached[i] && torpedoFiringPin != torpedoPins[i]) {
+            ledcWrite(torpedoPins[i], torpedoUsToDuty(torpedoNeutralUs[i]));
+        }
     }
     sendStatus("TCFG:OK");
 }
@@ -638,7 +617,7 @@ void finishArming() {
     allTargetsToNeutral();
     lastCommandAt = millis();
     state = ARMED;
-    startTorpedoArmSequence(); // 8 ESC'nin arm akimiyla gerilim dususu torpido ESC'lerini etkilemis olabilir, yeniden arm et
+    attachTorpedosAtNeutral();
     sendStatus("ARMED");
 }
 
@@ -839,14 +818,10 @@ void setup() {
     pinMode(LED_PIN, OUTPUT);
     digitalWrite(LED_PIN, LOW);
 
-    // Torpido pinleri - ana motorlar gibi PWM (ledc) ile suruluyor. ESC'lerin
-    // arm olabilmesi icin guc verilir verilmez once dusuk darbe (torpedoArmLowUs,
-    // varsayilan torpedoNeutralUs'a yakin - bkz. tanimindaki not) gonderilip
-    // ARM_HOLD_MS bekletilir (ana motorlarin startArming()'indeki arma sirasiyla
-    // ayni mantik, bkz. startTorpedoArmSequence()/serviceTorpedoArm()). delay()
-    // ile bloklamak yerine loop()'ta serviceTorpedoArm() ile tamamlanir
-    // (setupOTA/setupEspNow'u geciktirmesin diye).
-    startTorpedoArmSequence();
+    // Torpido pinleri ana motorlar gibi PWM (ledc) ile suruluyor. Baglanti/acilista
+    // torpido ESC'lerine hareket komutu gitmesin; cikislari
+    // dogrudan kalibre edilmis nötr darbede tut.
+    attachTorpedosAtNeutral();
 
     // ESP-NOW, sendStatus() (dolayisiyla asagidaki imuInit()/depthCalibrateSurface()
     // gibi sendStatus() cagiran her sey) kullanilmadan ONCE hazir olmali - aksi
@@ -883,7 +858,6 @@ void loop() {
     updateLed(); // flashLed() ile yakilan LED'i zamani gelince sondurur
     updateEspNowLinkStatus(); // baglanti VAR/YOK degistiginde konsola yazar
     updateTorpedoPulse(); // pulse suresi dolan torpido pinini torpedoNeutralUs'a geri ceker
-    serviceTorpedoArm(); // startTorpedoArmSequence()'in dusuk-darbe bekletmesini tamamlar
 
     // Komutlar artik SADECE kamera ESP'sinden (AnaRovKamera.ino) ESP-NOW ile
     // geliyor - USB (Serial) dinlenmiyor, sadece debug/durum ciktisi icin acik

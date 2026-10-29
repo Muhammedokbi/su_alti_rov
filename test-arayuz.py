@@ -208,7 +208,8 @@ class TestApp:
     def _build_torpedo_tab(self, parent: ttk.Frame) -> None:
         intro = ttk.Label(
             parent,
-            text=("Min kolu kurma (ARM), Nötr duruş, Max ileri/ateşleme darbesidir. "
+            text=("Min eski ayarlarla uyumluluk alanıdır ve çıkışa uygulanmaz. "
+                  "Bağlantı/ARM sırasında torpidolar nötrde tutulur. Max ileri/ateşleme darbesidir. "
                   "Ters test, Max darbesinin nötr etrafında yansıtılmasıyla hesaplanır. "
                   "Kaydet düğmeleri değeri kalibrasyon.txt'ye yazar ve bağlı ESP'ye TCFG gönderir."),
             wraplength=1050, padding=10,
