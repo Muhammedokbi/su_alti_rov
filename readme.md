@@ -26,6 +26,8 @@ Linux joystick'ten anlık komutlar üretir.
 - **RAM:** En az 2 GB
 - **Disk:** Yaklaşık 2 GB (Qt + OpenCV + bağımlılıklar)
 
+sudo ip addr add 192.168.2.10/24 dev enp46s0
+
 ---
 
 ## 2. Bağımlılıkları Kur
