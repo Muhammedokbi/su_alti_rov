@@ -3,6 +3,7 @@ use crate::embedder::Embedder;
 use crate::intents::IntentIndex;
 use crate::report::{self, ImuHistory};
 use crate::rules::Rules;
+use crate::search::{self, Search};
 use regex::Regex;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -10,6 +11,7 @@ use std::time::Duration;
 
 pub const REPORT_MIN: f32 = 0.0;
 pub const COMMAND_MIN: f32 = 0.0;
+const CHAT_MIN: f32 = 0.6;
 
 pub struct Assistant {
     pub embedder: Embedder,
@@ -17,6 +19,7 @@ pub struct Assistant {
     pub bridge: Bridge,
     pub rules_path: PathBuf,
     pub history: ImuHistory,
+    pub search: Search,
     pub send_commands: bool,
     pub report_min: f32,
     pub command_min: f32,
@@ -49,6 +52,20 @@ fn wants_sequence(text: &str) -> bool {
         .any(|k| t.contains(k))
 }
 
+fn looks_like_question(text: &str) -> bool {
+    let t = text.to_lowercase();
+    ["kaç", "kac", "kadar", "nedir", "neden", "niye", "hangi", "nerede", "nasıl", "nasil", "ne zaman", "süre", "sure ", "saniye"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
+fn looks_like_doc_question(text: &str) -> bool {
+    let t = text.to_lowercase();
+    ["pin", "gpio", "kod", "dosya", "firmware", "fonksiyon", "tanımlı", "tanimli", "adres", "port", "protokol", "kütüphane", "kutuphane", "bağlantı", "baglanti", "kablo", "nasıl çalış", "nasil calis", "nerede"]
+        .iter()
+        .any(|k| t.contains(k))
+}
+
 impl Assistant {
     pub fn handle(&mut self, text: &str) -> Reply {
         let rules = Rules::load(&self.rules_path);
@@ -72,9 +89,11 @@ impl Assistant {
             }
         }
 
-        if intent.kind == "offtopic" || score < min {
-            let body = if rules.topic_only { rules.offtopic_reply.clone() } else { rules.unknown_reply.clone() };
-            return Reply { text: rules.address(&body), intent: "none".into(), score };
+        let doc_hint = looks_like_doc_question(text);
+        let asks = looks_like_question(text);
+        let weak_chat = intent.kind == "chat" && score < CHAT_MIN;
+        if intent.kind == "search" || score < min || weak_chat || (doc_hint && !is_command) || (asks && is_command) {
+            return self.answer_from_files(&rules, text, score);
         }
 
         if is_command {
@@ -103,6 +122,17 @@ impl Assistant {
             _ => return self.run_command(&rules, &intent.action.clone().unwrap_or_default(), &name, text, score),
         };
         Reply { text: rules.address(&body), intent: name, score }
+    }
+
+    fn answer_from_files(&mut self, rules: &Rules, text: &str, score: f32) -> Reply {
+        let hits = match self.search.query(&self.embedder, text, 2) {
+            Ok(h) => h,
+            Err(e) => return Reply { text: rules.address(&format!("Arama sırasında hata: {e}")), intent: "search".into(), score },
+        };
+        if hits.is_empty() {
+            return Reply { text: rules.address(&rules.unknown_reply), intent: "none".into(), score };
+        }
+        Reply { text: rules.address(&search::format_hits(&hits)), intent: "search".into(), score }
     }
 
     fn run_command(&mut self, rules: &Rules, action: &str, name: &str, text: &str, score: f32) -> Reply {

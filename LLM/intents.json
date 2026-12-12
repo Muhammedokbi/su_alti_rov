@@ -11,7 +11,25 @@
         "durum raporu ver",
         "her şey yolunda mı",
         "genel bir özet geç",
-        "şu an neler oluyor"
+        "şu an neler oluyor",
+        "özetle",
+        "evet özetle",
+        "bir özet ver",
+        "genel olarak bir bak",
+        "şuan çalışıyor mu yoksa çalışmıyor mu bir bak",
+        "her şey yolunda mı",
+        "sistem çalışıyor mu",
+        "su alti ne durumda",
+        "sistem durumunu soyle",
+        "ROV nasil gidiyor",
+        "her sey yolunda mi",
+        "genel bir ozet gec",
+        "su an neler oluyor",
+        "ozetle",
+        "evet ozetle",
+        "bir ozet ver",
+        "suan calisiyor mu yoksa calismiyor mu bir bak",
+        "sistem calisiyor mu"
       ]
     },
     {
@@ -30,7 +48,24 @@
         "denge nasıl",
         "araç yan yatmış mı",
         "eğim açısı kaç derece",
-        "burun yukarı mı aşağı mı"
+        "burun yukarı mı aşağı mı",
+        "imu falan ne durumda",
+        "imu nasıl",
+        "denge nasıl",
+        "yatış açısı kaç",
+        "egim ne kadar",
+        "roll ve pitch degerleri kac",
+        "arac dengede mi",
+        "ROV yalpaliyor mu",
+        "yonelim bilgisini soyle",
+        "hangi yone bakiyoruz",
+        "sallaniyor muyuz",
+        "denge nasil",
+        "arac yan yatmis mi",
+        "egim acisi kac derece",
+        "burun yukari mi asagi mi",
+        "imu nasil",
+        "yatis acisi kac"
       ]
     },
     {
@@ -44,7 +79,15 @@
         "görüntü kalitesi nasıl",
         "kamera akıyor mu",
         "görüntü karanlık mı",
-        "video akışı düzgün mü"
+        "video akışı düzgün mü",
+        "kamera nasil calisiyor",
+        "goruntu durumu nedir",
+        "kameradan ne goruyorsun",
+        "kamera bagli mi",
+        "goruntu kalitesi nasil",
+        "kamera akiyor mu",
+        "goruntu karanlik mi",
+        "video akisi duzgun mu"
       ]
     },
     {
@@ -56,7 +99,11 @@
         "voltaj kaç volt",
         "şarj ne kadar kaldı",
         "pil bitmek üzere mi",
-        "enerji durumu nedir"
+        "enerji durumu nedir",
+        "batarya yuzde kac",
+        "voltaj kac volt",
+        "sarj ne kadar kaldi",
+        "pil bitmek uzere mi"
       ]
     },
     {
@@ -68,7 +115,12 @@
         "şu an hangi derinlikteyiz",
         "yüzeye uzaklık ne kadar",
         "dikey hız kaç",
-        "batıyor muyuz"
+        "batıyor muyuz",
+        "kac metre derindeyiz",
+        "su an hangi derinlikteyiz",
+        "yuzeye uzaklik ne kadar",
+        "dikey hiz kac",
+        "batiyor muyuz"
       ]
     },
     {
@@ -79,7 +131,11 @@
         "torpido durumu nedir",
         "hangi torpidolar ateşlendi",
         "torpidolar hazır mı",
-        "torpido sayısı kaç"
+        "torpido sayısı kaç",
+        "kac torpido kaldi",
+        "hangi torpidolar ateslendi",
+        "torpidolar hazir mi",
+        "torpido sayisi kac"
       ]
     },
     {
@@ -94,7 +150,15 @@
         "neden çalışmıyor",
         "arıza var mı",
         "bağlantı sorunu var mı",
-        "ne gibi sıkıntılar var"
+        "ne gibi sıkıntılar var",
+        "yazilimsal bir sorun var mi",
+        "hata var mi",
+        "sorunlari listele",
+        "uyarilar neler",
+        "neden calismiyor",
+        "ariza var mi",
+        "baglanti sorunu var mi",
+        "ne gibi sikintilar var"
       ]
     },
     {
@@ -105,7 +169,10 @@
         "yardım",
         "hangi komutları anlıyorsun",
         "sana ne sorabilirim",
-        "ne işe yararsın"
+        "ne işe yararsın",
+        "yardim",
+        "hangi komutlari anliyorsun",
+        "ne ise yararsin"
       ]
     },
     {
@@ -119,7 +186,14 @@
         "torpidoları sıra ile ateşle",
         "üç torpidoyu peş peşe ateşle",
         "bütün torpidoları sırasıyla gönder",
-        "sırayla ateş et"
+        "sırayla ateş et",
+        "torpidolari sirayla atesle",
+        "tum torpidolari art arda firlat",
+        "hepsini sirayla at",
+        "torpidolari sira ile atesle",
+        "uc torpidoyu pes pese atesle",
+        "butun torpidolari sirasiyla gonder",
+        "sirayla ates et"
       ]
     },
     {
@@ -133,7 +207,13 @@
         "torpido 1'i at",
         "2 numaralı torpidoyu ateşle",
         "torpido 3 fırlat",
-        "tek bir torpido ateşle"
+        "tek bir torpido ateşle",
+        "bir numarali torpidoyu atesle",
+        "ikinci torpidoyu firlat",
+        "ucuncu torpido ates",
+        "2 numarali torpidoyu atesle",
+        "torpido 3 firlat",
+        "tek bir torpido atesle"
       ]
     },
     {
@@ -145,7 +225,10 @@
         "ARM yap",
         "sistemi silahlandır",
         "motorları aktif et",
-        "ESC'leri arm et"
+        "ESC'leri arm et",
+        "motorlari arm et",
+        "sistemi silahlandir",
+        "motorlari aktif et"
       ]
     },
     {
@@ -156,7 +239,9 @@
         "disarm et",
         "motorları kapat",
         "motorlara giden sinyali kes",
-        "sistemi devre dışı bırak"
+        "sistemi devre dışı bırak",
+        "motorlari kapat",
+        "sistemi devre disi birak"
       ]
     },
     {
@@ -170,7 +255,9 @@
         "her şeyi durdur",
         "tüm motorları hemen durdur",
         "stop",
-        "dur dur dur"
+        "dur dur dur",
+        "her seyi durdur",
+        "tum motorlari hemen durdur"
       ]
     },
     {
@@ -182,7 +269,10 @@
         "otonom moda al",
         "kendi kendine derinlik tut",
         "otomatik moda geç",
-        "derinlik sabitlemeyi aç"
+        "derinlik sabitlemeyi aç",
+        "otonom moda gec",
+        "otomatik moda gec",
+        "derinlik sabitlemeyi ac"
       ]
     },
     {
@@ -193,7 +283,9 @@
         "manuel moda geç",
         "elle kontrole dön",
         "otonomu kapat",
-        "manuel kontrole al"
+        "manuel kontrole al",
+        "manuel moda gec",
+        "elle kontrole don"
       ]
     },
     {
@@ -204,7 +296,11 @@
         "IMU dengelemeyi aç",
         "dengelemeyi etkinleştir",
         "stabilizasyonu aç",
-        "sabitleme modunu aç"
+        "sabitleme modunu aç",
+        "IMU dengelemeyi ac",
+        "dengelemeyi etkinlestir",
+        "stabilizasyonu ac",
+        "sabitleme modunu ac"
       ]
     },
     {
@@ -215,7 +311,8 @@
         "IMU dengelemeyi kapat",
         "dengelemeyi devre dışı bırak",
         "stabilizasyonu kapat",
-        "sabitleme modunu kapat"
+        "sabitleme modunu kapat",
+        "dengelemeyi devre disi birak"
       ]
     },
     {
@@ -230,7 +327,14 @@
         "çalışıyor musun",
         "uyanık mısın",
         "sen hâlâ orada mısın",
-        "hayatta mısın"
+        "hayatta mısın",
+        "hayattamisin",
+        "orada misin",
+        "buradamisin",
+        "calisiyor musun",
+        "uyanik misin",
+        "sen hâlâ orada misin",
+        "hayatta misin"
       ]
     },
     {
@@ -243,19 +347,37 @@
         "günaydın",
         "iyi akşamlar",
         "naber",
-        "hey"
+        "hey",
+        "günaydın azizim",
+        "gunaydin",
+        "gunaydin azizim",
+        "iyi geceler",
+        "merhaba azizim",
+        "selamlar",
+        "iyi aksamlar"
       ]
     },
     {
       "name": "how_are_you",
       "kind": "chat",
-      "reply": "Sistemler çalışıyor, ben de gayet iyiyim. Durumu özetlememi ister misin?",
+      "reply": "Sistemler çalışıyor, ben de gayet iyiyim.",
       "examples": [
         "nasılsın",
         "iyi misin",
         "ne haber",
         "keyfin nasıl",
-        "bugün nasıl gidiyor"
+        "bugün nasıl gidiyor",
+        "nasilsin",
+        "nasılsın azizim",
+        "naber",
+        "nasıl gidiyor",
+        "iyi misin",
+        "nasilsin bakalim",
+        "ne var ne yok",
+        "keyfin nasil",
+        "bugun nasil gidiyor",
+        "nasilsin azizim",
+        "nasil gidiyor"
       ]
     },
     {
@@ -267,7 +389,8 @@
         "adın ne",
         "kendini tanıt",
         "sen nesin",
-        "ne yapıyorsun"
+        "adin ne",
+        "kendini tanit"
       ]
     },
     {
@@ -280,29 +403,42 @@
         "eyvallah",
         "çok iyi",
         "harikasın",
-        "tamam çok güzel"
+        "tamam çok güzel",
+        "tesekkurler",
+        "sag ol",
+        "cok iyi",
+        "harikasin",
+        "tamam cok guzel"
       ]
     },
     {
-      "name": "off_topic",
-      "kind": "offtopic",
+      "name": "file_search",
+      "kind": "search",
       "examples": [
-        "hava durumu nasıl olacak",
-        "bir fıkra söyle",
-        "maç sonucu ne oldu",
-        "yemek tarifi ver",
-        "bana kod yaz",
-        "döviz kuru kaç",
-        "şiir yaz bana",
-        "tarihte ne olmuştu",
-        "film önerir misin",
-        "müzik öner",
-        "matematik sorusu çöz",
-        "bugün hava nasıl",
-        "en sevdiğin renk ne",
-        "bana bir hikaye anlat",
-        "ülkelerin başkentleri",
-        "alışveriş listesi hazırla"
+        "motorların pinleri ne",
+        "hangi pin neye bağlı",
+        "bu kod nasıl çalışıyor",
+        "ip adresi ne",
+        "firmware'de bu nerede tanımlı",
+        "ağ ayarları nasıl",
+        "protokol komutları neler",
+        "hangi dosyada tanımlı",
+        "kütüphane hangisi",
+        "kamera pinleri",
+        "bu özellik nasıl yapılmış",
+        "ayar nerede yapılıyor",
+        "gpio numaraları",
+        "motorlarin pinleri ne",
+        "hangi pin neye bagli",
+        "bu kod nasil calisiyor",
+        "firmware'de bu nerede tanimli",
+        "ag ayarlari nasil",
+        "protokol komutlari neler",
+        "hangi dosyada tanimli",
+        "kutuphane hangisi",
+        "bu ozellik nasil yapilmis",
+        "ayar nerede yapiliyor",
+        "gpio numaralari"
       ]
     }
   ]

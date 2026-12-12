@@ -5,6 +5,7 @@ mod intents;
 mod model;
 mod report;
 mod rules;
+mod search;
 
 use anyhow::{anyhow, Result};
 use assistant::Assistant;
@@ -12,6 +13,7 @@ use bridge::Bridge;
 use embedder::Embedder;
 use intents::IntentIndex;
 use report::ImuHistory;
+use search::Search;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -89,6 +91,7 @@ fn build(a: &Args, p: &Paths, send: bool) -> Result<Assistant> {
         bridge: Bridge::new(&p.runtime)?,
         rules_path: p.llm.join("KURALLAR.md"),
         history: ImuHistory::default(),
+        search: Search::new(p.llm.parent().map(Path::to_path_buf).unwrap_or_else(|| p.llm.clone())),
         send_commands: send,
         report_min: a.report_min,
         command_min: a.command_min,
@@ -181,7 +184,7 @@ fn main() -> Result<()> {
             for line in std::fs::read_to_string(file)?.lines() {
                 let Some((want, phrase)) = line.split_once('\t') else { continue };
                 let m = asst.index.classify(&asst.embedder, phrase)?;
-                let hit = m.intent.name == want || (want == "none" && (m.intent.name == "off_topic" || m.score < a.report_min));
+                let hit = m.intent.name == want || (want == "none" && m.score < a.report_min);
                 total += 1;
                 ok += hit as i32;
                 let ru = m.runner_up.map(|(n, s)| format!("{n} {s:.2}")).unwrap_or_default();

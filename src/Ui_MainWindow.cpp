@@ -5,6 +5,8 @@
 #include <QVBoxLayout>
 #include <QButtonGroup>
 #include <QStackedWidget>
+#include "AtaturkBanner.hpp"
+#include "HitabeDialog.hpp"
 
 void Ui_MainWindow::setupUi(QWidget *MainWindow) {
     MainWindow->setWindowTitle("Su Altı ROV Kontrol Arayüzü");
@@ -17,10 +19,19 @@ void Ui_MainWindow::setupUi(QWidget *MainWindow) {
 
     QFrame *sidebar = new QFrame();
     sidebar->setObjectName("sidebar");
-    sidebar->setFixedWidth(84);
+    sidebar->setFixedWidth(96);
     QVBoxLayout *side = new QVBoxLayout(sidebar);
     side->setContentsMargins(10, 16, 10, 16);
     side->setSpacing(6);
+
+    AtaturkBanner *banner = new AtaturkBanner();
+    banner->setFixedHeight(44);
+    QObject::connect(banner, &AtaturkBanner::clicked, MainWindow, [MainWindow]() {
+        HitabeDialog dialog(MainWindow);
+        dialog.exec();
+    });
+    side->addWidget(banner);
+    side->addSpacing(4);
 
     QLabel *brand = new QLabel("SuGaca");
     brand->setObjectName("brand");

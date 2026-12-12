@@ -10,6 +10,8 @@
 LlmBridge::LlmBridge(const QString &runtime_dir, QObject *parent)
     : QObject(parent), dir(runtime_dir) {
     QDir().mkpath(dir);
+    const QFileInfo stale(dir + "/outbox.json");
+    if (stale.exists()) last_outbox_mtime = stale.lastModified();
     poll_timer.setInterval(250);
     connect(&poll_timer, &QTimer::timeout, this, &LlmBridge::poll);
     poll_timer.start();

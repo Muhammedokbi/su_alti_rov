@@ -25,6 +25,9 @@ add_executable(su_alti_rov
     src/AttitudeIndicator.cpp
     src/MotorDiagramWidget.cpp
     src/CompassWidget.cpp
+    src/AtaturkBanner.cpp
+    src/HitabeDialog.cpp
+    assets/resources.qrc
     src/LlmBridge.cpp
     src/RovGUI_Llm.cpp
     src/LlmPage.cpp
@@ -43,6 +46,8 @@ add_executable(su_alti_rov
     include/AttitudeIndicator.hpp
     include/MotorDiagramWidget.hpp
     include/CompassWidget.hpp
+    include/AtaturkBanner.hpp
+    include/HitabeDialog.hpp
     include/LlmBridge.hpp
     include/LlmPage.hpp
     include/ImuCorrection.hpp
