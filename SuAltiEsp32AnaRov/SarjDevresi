@@ -1,0 +1,6 @@
+Şarj devresi hangi pinden okunuyor
+Pil voltajı GPIO34'ten okunuyor (BAT_ADC_PIN, AnaRovBeyin.ino:343).
+
+Pil(+) → 100k → GPIO34 → 33k → GND. Oran 33/133, yani 12,6 V'ta pinde yaklaşık 3,13 V oluşuyor.
+ESP32 saniyede bir BAT:volt,yuzde satırı yolluyor. %0 için 9,0 V, %100 için 12,6 V (3S lityum) varsayılıyor.
+Derinlik sensörü ayrı pinde, GPIO39 (VN).
