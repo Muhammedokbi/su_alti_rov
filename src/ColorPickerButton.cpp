@@ -33,12 +33,12 @@ void ColorPickerButton::refreshStyle() {
         "QPushButton {"
         "  background-color: %1;"
         "  color: %2;"
-        "  border: 2px solid #333;"
-        "  border-radius: 4px;"
+        "  border: 1px solid #2a2b33;"
+        "  border-radius: 9px;"
         "  font-weight: bold;"
-        "  padding: 4px 12px;"
+        "  padding: 3px 10px;"
         "}"
-        "QPushButton:hover { border: 2px solid #000; }"
+        "QPushButton:hover { border: 1px solid #ffffff; }"
     ).arg(m_color.name(), txtColor));
     setText(QString("Renk: %1").arg(m_color.name().toUpper()));
 }

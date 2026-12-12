@@ -9,6 +9,9 @@
 #include <QProcess>
 #include <QTimer>
 #include <array>
+#include <QJsonObject>
+#include <QElapsedTimer>
+#include <QStringList>
 
 #include "Ui_MainWindow.hpp"
 #include "EspRovThread.hpp"
@@ -16,6 +19,7 @@
 #include "CameraThread.hpp"
 #include "RovSettings.hpp"
 #include "AviMjpegWriter.hpp"
+#include "LlmBridge.hpp"
 
 class RovGUI : public QMainWindow {
     Q_OBJECT
@@ -95,7 +99,6 @@ private slots:
     void on_lamp_off_ana();
     void on_lamp_on_mini();
     void on_lamp_off_mini();
-    void toggle_theme();
     void toggle_stabilize_mode_ana(); // Kumandadan IMU destekli dengeleme modu ac/kapa
     void set_stabilize_mode_ana(bool enabled);
 
@@ -122,8 +125,22 @@ private slots:
     // Space tusuyla iki aracta birden acil durdurma (motor notrle + DISARM)
     void on_global_emergency();
 
+    void on_llm_command(const QJsonObject &cmd);
+    void on_llm_reply(const QJsonObject &reply);
+    void on_llm_tick();
+    void on_llm_send();
+    void on_llm_permissions_changed();
+    void on_llm_torpedo_step();
+    void cancel_llm_sequence(const QString &reason);
+
 private:
     void connect_signals();
+    void setup_llm();
+    void start_llm_assistant();
+    void sync_llm_page();
+    QJsonObject build_llm_snapshot() const;
+    void llm_reply(const QJsonObject &cmd, bool ok, const QString &message);
+    void update_frame_stats(const QImage &img, bool ana);
     void start_camera_threads();
     void start_ping_processes();
     void reset_labels(RovPanel *panel);
@@ -182,7 +199,6 @@ private:
     bool ana_autonomous;
     bool ana_torpedo_fired[3];
     bool minirov_launched;
-    bool dark_mode;
     bool ana_armed;
     bool mini_armed;
     bool ana_cam_connected;
@@ -225,6 +241,37 @@ private:
     QTimer *motor_heartbeat_timer;
     std::array<int, 8> ana_last_pulses;
     std::array<int, 8> mini_last_pulses;
+
+    LlmBridge *llm_bridge = nullptr;
+    QProcess *llm_proc = nullptr;
+    QTimer *llm_timer = nullptr;
+    QTimer *llm_torpedo_timer = nullptr;
+    QList<int> llm_torpedo_queue;
+    int llm_tick_count = 0;
+    QStringList recent_log;
+
+    qint64 ana_att_ms = 0;
+    qint64 ana_depth_ms = 0;
+    qint64 ana_batt_ms = 0;
+    qint64 ana_nem_ms = 0;
+    float ana_vspeed = 0.0f;
+    float ana_battery_v = 0.0f;
+    int ana_battery_pct = 0;
+    float ana_humidity = 0.0f;
+    float ana_dht_temp = 0.0f;
+    int ana_torpedo_remaining = 3;
+    QString ana_link_status;
+    QString mini_link_status;
+    int ana_ping_ms = -1;
+    int mini_ping_ms = -1;
+    float ana_cam_kbps = 0.0f;
+    float mini_cam_kbps = 0.0f;
+    int ana_cam_w = 0, ana_cam_h = 0;
+    int mini_cam_w = 0, mini_cam_h = 0;
+    double ana_brightness = -1.0, ana_sharpness = -1.0;
+    double mini_brightness = -1.0, mini_sharpness = -1.0;
+    qint64 ana_frame_ms = 0;
+    qint64 mini_frame_ms = 0;
 
     // Log
     QFile *log_file;

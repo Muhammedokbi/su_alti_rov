@@ -1,4 +1,5 @@
 #include "SettingsDialog.hpp"
+#include <QCheckBox>
 #include "MotorMixer.hpp"
 
 #include <QFormLayout>
@@ -13,7 +14,7 @@
 #include <QVBoxLayout>
 
 SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
-    : QDialog(parent) {
+    : QDialog(parent), base(current) {
     setWindowTitle("Ayarlar");
     setModal(true);
     setMinimumWidth(420);
@@ -42,8 +43,8 @@ SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
     root->addWidget(net_group);
 
     // ---- Kontrol kazançları ----
-    QGroupBox *gain_group = new QGroupBox("Kontrol Kazançları (canlı uygulanır)");
-    QFormLayout *gain_form = new QFormLayout(gain_group);
+    QGroupBox *imu_group = new QGroupBox("IMU / Denge Ayarları (canlı uygulanır)");
+    QFormLayout *imu_form = new QFormLayout(imu_group);
 
     spin_stab_gain = new QDoubleSpinBox();
     spin_stab_gain->setRange(0.0, 20.0);
@@ -51,7 +52,63 @@ SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
     spin_stab_gain->setValue(current.stabGain);
     spin_stab_gain->setToolTip("roll/pitch (derece) / 90 × kazanç → dikey itki düzeltmesi.\n"
                                "4.0 ile ~22.5°'de tam düzeltme. Aşırı tepkiye karşı azaltın.");
-    gain_form->addRow("Sabitleme kazancı:", spin_stab_gain);
+    imu_form->addRow("Sabitleme kazancı:", spin_stab_gain);
+
+    spin_imu_deadband = new QDoubleSpinBox();
+    spin_imu_deadband->setRange(0.0, 20.0);
+    spin_imu_deadband->setSingleStep(0.5);
+    spin_imu_deadband->setDecimals(1);
+    spin_imu_deadband->setSuffix(" °");
+    spin_imu_deadband->setValue(current.imuDeadbandDeg);
+    spin_imu_deadband->setToolTip("Bu açının altındaki eğim düzeltilmez; sensör gürültüsüyle motorların\n"
+                                  "sürekli titremesini önler.");
+    imu_form->addRow("Ölü bölge:", spin_imu_deadband);
+
+    spin_imu_max_corr = new QDoubleSpinBox();
+    spin_imu_max_corr->setRange(0.0, 1.0);
+    spin_imu_max_corr->setSingleStep(0.05);
+    spin_imu_max_corr->setDecimals(2);
+    spin_imu_max_corr->setValue(current.imuMaxCorrection);
+    spin_imu_max_corr->setToolTip("Dengelemenin dikey motorlara ekleyebileceği en büyük düzeltme (0-1).\n"
+                                  "1.0 = tam yetki; düşürmek ani düzeltmeleri yumuşatır.");
+    imu_form->addRow("Maks. düzeltme:", spin_imu_max_corr);
+
+    spin_imu_roll_trim = new QDoubleSpinBox();
+    spin_imu_roll_trim->setRange(-45.0, 45.0);
+    spin_imu_roll_trim->setSingleStep(0.5);
+    spin_imu_roll_trim->setDecimals(1);
+    spin_imu_roll_trim->setSuffix(" °");
+    spin_imu_roll_trim->setValue(current.imuRollTrimDeg);
+    spin_imu_roll_trim->setToolTip("ROV düz dururken IMU'nun gösterdiği roll sapması; ölçümden çıkarılır.");
+    imu_form->addRow("Roll ofseti:", spin_imu_roll_trim);
+
+    spin_imu_pitch_trim = new QDoubleSpinBox();
+    spin_imu_pitch_trim->setRange(-45.0, 45.0);
+    spin_imu_pitch_trim->setSingleStep(0.5);
+    spin_imu_pitch_trim->setDecimals(1);
+    spin_imu_pitch_trim->setSuffix(" °");
+    spin_imu_pitch_trim->setValue(current.imuPitchTrimDeg);
+    spin_imu_pitch_trim->setToolTip("ROV düz dururken IMU'nun gösterdiği pitch sapması; ölçümden çıkarılır.");
+    imu_form->addRow("Pitch ofseti:", spin_imu_pitch_trim);
+
+    QPushButton *btn_imu_zero = new QPushButton("Mevcut Konumu Düz Kabul Et (ofsetleri otomatik doldur)");
+    connect(btn_imu_zero, &QPushButton::clicked, this, &SettingsDialog::imu_zero_requested);
+    imu_form->addRow(btn_imu_zero);
+
+    chk_imu_invert_roll = new QCheckBox("Roll düzeltmesini ters çevir");
+    chk_imu_invert_roll->setChecked(current.imuInvertRoll);
+    chk_imu_invert_roll->setToolTip("Dengeleme eğimi azaltmak yerine artırıyorsa işaretleyin (IMU ters monte edilmişse).");
+    imu_form->addRow(chk_imu_invert_roll);
+
+    chk_imu_invert_pitch = new QCheckBox("Pitch düzeltmesini ters çevir");
+    chk_imu_invert_pitch->setChecked(current.imuInvertPitch);
+    chk_imu_invert_pitch->setToolTip("Dengeleme eğimi azaltmak yerine artırıyorsa işaretleyin (IMU ters monte edilmişse).");
+    imu_form->addRow(chk_imu_invert_pitch);
+
+    root->addWidget(imu_group);
+
+    QGroupBox *gain_group = new QGroupBox("Derinlik ve Motor Sınırları (canlı uygulanır)");
+    QFormLayout *gain_form = new QFormLayout(gain_group);
 
     spin_depth_gain = new QDoubleSpinBox();
     spin_depth_gain->setRange(0.0, 20.0);
@@ -149,13 +206,19 @@ SettingsDialog::SettingsDialog(const RovSettings &current, QWidget *parent)
 }
 
 RovSettings SettingsDialog::values() const {
-    RovSettings r;
+    RovSettings r = base;
     r.anaHost       = edit_ana_host->text().trimmed();
     r.anaBridgePort = static_cast<quint16>(spin_bridge_port->value());
     r.anaCamAddr    = edit_ana_cam->text().trimmed();
     r.miniCamIp     = edit_mini_cam->text().trimmed();
     r.stabGain      = static_cast<float>(spin_stab_gain->value());
     r.depthHoldGain = static_cast<float>(spin_depth_gain->value());
+    r.imuDeadbandDeg   = static_cast<float>(spin_imu_deadband->value());
+    r.imuRollTrimDeg   = static_cast<float>(spin_imu_roll_trim->value());
+    r.imuPitchTrimDeg  = static_cast<float>(spin_imu_pitch_trim->value());
+    r.imuInvertRoll    = chk_imu_invert_roll->isChecked();
+    r.imuInvertPitch   = chk_imu_invert_pitch->isChecked();
+    r.imuMaxCorrection = static_cast<float>(spin_imu_max_corr->value());
     for (int i = 0; i < 8; ++i) r.motorNeutralUs[i] = spin_motor_neutral_us[i]->value();
     r.minUs         = spin_min_us->value();
     r.maxUs         = spin_max_us->value();
@@ -165,4 +228,9 @@ RovSettings SettingsDialog::values() const {
         r.torpedoMaxUs[i]     = spin_torpedo_max_us[i]->value();
     }
     return r;
+}
+
+void SettingsDialog::set_imu_trim(float roll_deg, float pitch_deg) {
+    spin_imu_roll_trim->setValue(roll_deg);
+    spin_imu_pitch_trim->setValue(pitch_deg);
 }

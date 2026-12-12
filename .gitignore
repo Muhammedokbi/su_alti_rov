@@ -14,3 +14,9 @@ Makefile
 .vscode/
 .idea/
 *.swp
+
+# LLM: model agirliklari ve calisma zamani dosyalari depoya girmemeli
+LLM/BilgeTübitak/
+LLM/runtime/
+LLM/trained/
+__pycache__/

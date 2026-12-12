@@ -27,6 +27,13 @@ struct RovSettings {
     // duzeltmesi (-1..1 sinirli). 4.0 ile ~22.5 derecede doygunluk.
     float stabGain = 4.0f;
 
+    float imuDeadbandDeg = 1.0f;
+    float imuRollTrimDeg = 0.0f;
+    float imuPitchTrimDeg = 0.0f;
+    bool imuInvertRoll = false;
+    bool imuInvertPitch = false;
+    float imuMaxCorrection = 1.0f;
+
     // Derinlik sabitleme: hedef-mevcut farki (metre) * depthHoldGain dikey
     // itki (-1..1 sinirli). 2.0 ile ~0.5m sapmada doygunluk.
     float depthHoldGain = 2.0f;
@@ -46,6 +53,12 @@ struct RovSettings {
     };
     int minUs = MotorMixer::MIN_US;
     int maxUs = MotorMixer::MAX_US;
+
+    bool llmExport = true;
+    bool llmAllowTorpedo = false;
+    bool llmAllowArm = false;
+    bool llmAllowMode = false;
+    float llmTorpedoGapSec = 4.0f;
 
     std::array<int, 3> torpedoMinUs = {1476, 1487, 1487};
     std::array<int, 3> torpedoNeutralUs = {1487, 1487, 1487};

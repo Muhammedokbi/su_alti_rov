@@ -20,6 +20,17 @@ RovSettings RovSettings::load() {
     r.miniCamIp     = s.value("mini/cam_ip", def.miniCamIp).toString();
     r.stabGain      = s.value("gains/stabilize", def.stabGain).toFloat();
     r.depthHoldGain = s.value("gains/depth_hold", def.depthHoldGain).toFloat();
+    r.imuDeadbandDeg   = s.value("imu/deadband_deg", def.imuDeadbandDeg).toFloat();
+    r.imuRollTrimDeg   = s.value("imu/roll_trim_deg", def.imuRollTrimDeg).toFloat();
+    r.imuPitchTrimDeg  = s.value("imu/pitch_trim_deg", def.imuPitchTrimDeg).toFloat();
+    r.imuInvertRoll    = s.value("imu/invert_roll", def.imuInvertRoll).toBool();
+    r.imuInvertPitch   = s.value("imu/invert_pitch", def.imuInvertPitch).toBool();
+    r.imuMaxCorrection = s.value("imu/max_correction", def.imuMaxCorrection).toFloat();
+    r.llmExport        = s.value("llm/export", def.llmExport).toBool();
+    r.llmAllowTorpedo  = s.value("llm/allow_torpedo", def.llmAllowTorpedo).toBool();
+    r.llmAllowArm      = s.value("llm/allow_arm", def.llmAllowArm).toBool();
+    r.llmAllowMode     = s.value("llm/allow_mode", def.llmAllowMode).toBool();
+    r.llmTorpedoGapSec = qMax(3.5f, s.value("llm/torpedo_gap_sec", def.llmTorpedoGapSec).toFloat());
     int legacyNeutral = s.value("control/neutral_us", def.motorNeutralUs[0]).toInt();
     for (int i = 0; i < 8; ++i) {
         const QString key = QString("control/neutral_us_%1").arg(i + 1);
@@ -67,6 +78,17 @@ void RovSettings::save() const {
     s.setValue("mini/cam_ip", miniCamIp);
     s.setValue("gains/stabilize", stabGain);
     s.setValue("gains/depth_hold", depthHoldGain);
+    s.setValue("imu/deadband_deg", imuDeadbandDeg);
+    s.setValue("imu/roll_trim_deg", imuRollTrimDeg);
+    s.setValue("imu/pitch_trim_deg", imuPitchTrimDeg);
+    s.setValue("imu/invert_roll", imuInvertRoll);
+    s.setValue("imu/invert_pitch", imuInvertPitch);
+    s.setValue("imu/max_correction", imuMaxCorrection);
+    s.setValue("llm/export", llmExport);
+    s.setValue("llm/allow_torpedo", llmAllowTorpedo);
+    s.setValue("llm/allow_arm", llmAllowArm);
+    s.setValue("llm/allow_mode", llmAllowMode);
+    s.setValue("llm/torpedo_gap_sec", llmTorpedoGapSec);
     for (int i = 0; i < 8; ++i) {
         s.setValue(QString("control/neutral_us_%1").arg(i + 1), motorNeutralUs[i]);
     }

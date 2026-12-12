@@ -9,6 +9,7 @@ class QLineEdit;
 class QSpinBox;
 class QDoubleSpinBox;
 class QLabel;
+class QCheckBox;
 
 // Ayarlar penceresi: IP/port ve kontrol kazanclarini calisirken degistirmeyi
 // saglar (bkz. RovSettings). Kaydet'e basilinca degerler dogrulanip QSettings'e
@@ -20,9 +21,11 @@ public:
 
     // exec() == Accepted sonrasi kullanicinin girdigi degerler.
     RovSettings values() const;
+    void set_imu_trim(float roll_deg, float pitch_deg);
 
 signals:
     void torpedo_reset_requested();
+    void imu_zero_requested();
 
 private:
     QLineEdit *edit_ana_host;
@@ -30,6 +33,12 @@ private:
     QLineEdit *edit_ana_cam;
     QLineEdit *edit_mini_cam;
     QDoubleSpinBox *spin_stab_gain;
+    QDoubleSpinBox *spin_imu_deadband;
+    QDoubleSpinBox *spin_imu_roll_trim;
+    QDoubleSpinBox *spin_imu_pitch_trim;
+    QDoubleSpinBox *spin_imu_max_corr;
+    QCheckBox *chk_imu_invert_roll;
+    QCheckBox *chk_imu_invert_pitch;
     QDoubleSpinBox *spin_depth_gain;
     std::array<QSpinBox *, 8> spin_motor_neutral_us;
     QSpinBox *spin_min_us;
@@ -37,6 +46,7 @@ private:
     std::array<QSpinBox *, 3> spin_torpedo_min_us;
     std::array<QSpinBox *, 3> spin_torpedo_neutral_us;
     std::array<QSpinBox *, 3> spin_torpedo_max_us;
+    RovSettings base;
 };
 
 #endif // SETTINGSDIALOG_H

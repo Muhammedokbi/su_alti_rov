@@ -1,4 +1,5 @@
 #include "RovGUI.hpp"
+#include "ImuCorrection.hpp"
 #include "MotorMixer.hpp"
 #include "SettingsDialog.hpp"
 
@@ -36,7 +37,7 @@ RovGUI::RovGUI(QWidget *parent)
       ana_esp_thread(nullptr), mini_esp_thread(nullptr),
       ana_joy_thread(nullptr), mini_joy_thread(nullptr),
       cam_thread(nullptr), anarov_thread(nullptr),
-      mini_lamp_on(false), ana_autonomous(false), minirov_launched(false), dark_mode(false),
+      mini_lamp_on(false), ana_autonomous(false), minirov_launched(false),
       ana_armed(false), mini_armed(false), ana_cam_connected(false),
       ana_stabilize(false), ana_roll(0.0f), ana_pitch(0.0f), ana_yaw(0.0f),
       ana_current_depth(0.0f), ana_depth_target(0.0f),
@@ -104,6 +105,7 @@ RovGUI::RovGUI(QWidget *parent)
     }
 
     connect_signals();
+    setup_llm();
     log_message("Sistem ve Loglama Başlatıldı.");
 
     // Kamera thread'lerini ve ping süreçlerini başlat (ayarlardaki IP'lerle;
@@ -140,6 +142,13 @@ RovGUI::RovGUI(QWidget *parent)
 }
 
 RovGUI::~RovGUI() {
+    for (QProcess *proc : {cam_ping_proc, anarov_ping_proc, llm_proc}) {
+        if (proc) QObject::disconnect(proc, nullptr, nullptr, nullptr);
+    }
+    if (llm_proc) {
+        llm_proc->terminate();
+        if (!llm_proc->waitForFinished(1500)) llm_proc->kill();
+    }
     if (ana_esp_thread)  { ana_esp_thread->stop();  delete ana_esp_thread; }
     if (mini_esp_thread) { mini_esp_thread->stop(); delete mini_esp_thread; }
     if (ana_joy_thread)  { ana_joy_thread->stop();  delete ana_joy_thread; }
@@ -147,8 +156,8 @@ RovGUI::~RovGUI() {
     if (cam_thread)      { cam_thread->stop();      delete cam_thread; }
     if (anarov_thread)   { anarov_thread->stop();   delete anarov_thread; }
 
-    if (cam_ping_proc)    cam_ping_proc->kill();
-    if (anarov_ping_proc) anarov_ping_proc->kill();
+    if (cam_ping_proc)    { cam_ping_proc->kill();    cam_ping_proc->waitForFinished(500); }
+    if (anarov_ping_proc) { anarov_ping_proc->kill(); anarov_ping_proc->waitForFinished(500); }
 
     if (log_stream) { delete log_stream; log_stream = nullptr; }
     if (log_file)   { log_file->close(); delete log_file; log_file = nullptr; }
@@ -215,8 +224,6 @@ void RovGUI::connect_signals() {
     connect(M->btn_lamp_on,        &QPushButton::clicked, this, &RovGUI::on_lamp_on_mini);
     connect(M->btn_lamp_off,       &QPushButton::clicked, this, &RovGUI::on_lamp_off_mini);
 
-    // Temizlik / Tema Değişimi
-    connect(ui.btn_theme, &QPushButton::clicked, this, &RovGUI::toggle_theme);
     connect(ui.btn_settings, &QPushButton::clicked, this, &RovGUI::open_settings);
 
     // Snapshot / video kaydı
@@ -273,6 +280,12 @@ void RovGUI::open_settings() {
         for (int i = 0; i < 3; ++i) ana_torpedo_fired[i] = false;
         log_message("[ANA] Torpido sayacı sıfırlama komutu gönderildi.", 0);
     });
+    connect(&dlg, &SettingsDialog::imu_zero_requested, this, [this, &dlg]() {
+        if (!ana_esp_thread) { log_message("[ANA] IMU ofseti için önce bağlanın!", 0); return; }
+        dlg.set_imu_trim(ana_roll, ana_pitch);
+        log_message(QString("[ANA] IMU ofsetleri mevcut konumdan alındı: roll=%1°, pitch=%2° (Kaydet'e basın)")
+                        .arg(ana_roll, 0, 'f', 1).arg(ana_pitch, 0, 'f', 1), 0);
+    });
     if (dlg.exec() != QDialog::Accepted) return;
 
     RovSettings fresh = dlg.values();
@@ -281,6 +294,7 @@ void RovGUI::open_settings() {
                        fresh.anaHost != settings.anaHost;
     settings = fresh;
     settings.save();
+    sync_llm_page();
     ui.anaRovPanel->motor_diagram->set_neutral_us(settings.motorNeutralUs);
     ui.miniRovPanel->motor_diagram->set_neutral_us(settings.motorNeutralUs);
 
@@ -305,7 +319,7 @@ void RovGUI::open_settings() {
 }
 
 void RovGUI::show_screen_warning(const QString &msg) {
-    statusBar()->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;font-size:14px;padding:4px;");
+    statusBar()->setStyleSheet("background-color:#3a1a1d;color:#f87171;font-weight:bold;font-size:13px;padding:6px 14px;");
     statusBar()->showMessage("⚠ " + msg, 6000);
 }
 
@@ -313,6 +327,8 @@ void RovGUI::show_screen_warning(const QString &msg) {
 void RovGUI::log_message(const QString &msg, int target) {
     QString ts = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     QString line = QString("[%1] %2").arg(ts, msg);
+    recent_log.append(line);
+    while (recent_log.size() > 40) recent_log.removeFirst();
 
     if (target == 0 || target == -1) ui.anaRovPanel->terminal_log->append(line);
     if (target == 1 || target == -1) ui.miniRovPanel->terminal_log->append(line);
@@ -334,8 +350,17 @@ void RovGUI::apply_ana_motor_mix(float surge, float lateral, float yaw, float ve
     if (!ana_esp_thread || !ana_armed) return;
     float rollCorr = 0.0f, pitchCorr = 0.0f;
     if (ana_stabilize) {
-        rollCorr  = qBound(-1.0f, (ana_roll  / 90.0f) * settings.stabGain, 1.0f);
-        pitchCorr = qBound(-1.0f, (ana_pitch / 90.0f) * settings.stabGain, 1.0f);
+        ImuCorrection::Params rp;
+        rp.gain = settings.stabGain;
+        rp.deadbandDeg = settings.imuDeadbandDeg;
+        rp.trimDeg = settings.imuRollTrimDeg;
+        rp.invert = settings.imuInvertRoll;
+        rp.maxCorrection = settings.imuMaxCorrection;
+        ImuCorrection::Params pp = rp;
+        pp.trimDeg = settings.imuPitchTrimDeg;
+        pp.invert = settings.imuInvertPitch;
+        rollCorr  = ImuCorrection::compute(ana_roll, rp);
+        pitchCorr = ImuCorrection::compute(ana_pitch, pp);
     }
     auto pulses = MotorMixer::compute(surge, lateral, yaw, vertical, rollCorr, pitchCorr,
                                        settings.motorNeutralUs, settings.minUs, settings.maxUs);
@@ -369,7 +394,7 @@ void RovGUI::send_motor_heartbeat() {
 // ==================== Ana ROV Bağlantı (ESP32 seri port) ====================
 void RovGUI::toggle_ana_connection() {
     RovPanel *A = ui.anaRovPanel;
-    QString activeStyle = "background-color: #10b981; color: white; border: 2px solid #047857; font-weight: bold; font-size: 13px; border-radius: 4px;";
+    QString activeStyle = "background-color: #3ddc97; color: #0b0c0f; border: none; font-weight: bold; font-size: 12px; border-radius: 10px;";
 
     if (ana_esp_thread) {
         ana_esp_thread->stop();
@@ -378,9 +403,11 @@ void RovGUI::toggle_ana_connection() {
         ana_armed = false;
         ana_stabilize = false;
         ana_roll = ana_pitch = 0.0f;
+        ana_att_ms = ana_depth_ms = ana_batt_ms = ana_nem_ms = 0;
+        cancel_llm_sequence("Ana ROV bağlantısı kesildi");
         if (A->lbl_stabilize_status) {
             A->lbl_stabilize_status->setText("Kapalı");
-            A->lbl_stabilize_status->setStyleSheet("color:#c0392b;font-weight:bold;font-size:14px;");
+            A->lbl_stabilize_status->setStyleSheet("color:#f87171;font-weight:bold;");
         }
         A->btn_connect->setText("Bağlan");
         A->btn_connect->setStyleSheet("");
@@ -412,6 +439,7 @@ void RovGUI::toggle_ana_connection() {
 }
 
 void RovGUI::update_ana_status(const QString &msg) {
+    ana_link_status = msg;
     ui.anaRovPanel->lbl_status->setText("Durum: " + msg);
     if (msg.startsWith("Köprü bağlantısı açıldı") && ana_esp_thread) {
         // Test-arayuz.py gibi her TCP oturumunda torpido kalibrasyonunu hemen
@@ -431,9 +459,10 @@ void RovGUI::update_ana_status(const QString &msg) {
 void RovGUI::update_ana_armed(bool armed) {
     ana_armed = armed;
     RovPanel *A = ui.anaRovPanel;
+    if (!armed) cancel_llm_sequence("ROV DISARM oldu");
     if (armed) {
         A->btn_stabilize->setText("DISARM Et");
-        A->btn_stabilize->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:1px solid #991b1b;border-radius:4px;font-size:16px;");
+        A->btn_stabilize->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:none;border-radius:12px;font-size:13px;");
         log_message("[ANA] ARMED - ESC'ler hazır.", 0);
         // Ayarlar penceresinden degistirilmis torpido darbelerini (bkz.
         // RovSettings::torpedoMinUs/torpedoNeutralUs/torpedoMaxUs) her ARM'da
@@ -459,11 +488,12 @@ void RovGUI::update_ana_attitude(float roll, float pitch, float yaw) {
     ana_roll = roll;
     ana_pitch = pitch;
     ana_yaw = yaw;
+    ana_att_ms = QDateTime::currentMSecsSinceEpoch();
     RovPanel *A = ui.anaRovPanel;
     A->lbl_roll->setText(QString::number(roll, 'f', 1) + "°");
     A->lbl_pitch->setText(QString::number(pitch, 'f', 1) + "°");
     A->lbl_yaw->setText(QString::number(yaw, 'f', 1) + "°");
-    A->lbl_heading->setText(QString::number(yaw, 'f', 1) + "°");
+    A->compass->set_heading(yaw);
     A->attitude_indicator->set_attitude(roll, pitch);
 
     // Sabitleme acikken kumandaya dokunulmasa bile duzeltme surekli guncel
@@ -486,6 +516,8 @@ void RovGUI::update_ana_attitude(float roll, float pitch, float yaw) {
 
 void RovGUI::update_ana_depth(float meters, float vertical_speed_ms) {
     ana_current_depth = meters;
+    ana_vspeed = vertical_speed_ms;
+    ana_depth_ms = QDateTime::currentMSecsSinceEpoch();
     RovPanel *A = ui.anaRovPanel;
     A->lbl_alt->setText(QString::number(meters, 'f', 2));
     // Dikey bar 0-100 araliginda; varsayilan olcek 0-20m'yi tam bara yayar
@@ -509,6 +541,9 @@ void RovGUI::update_ana_depth(float meters, float vertical_speed_ms) {
 // DHT11 nem/sicaklik sensorunden gelen periyodik veri - gemi govdesi icinde
 // nem yukselmesi (su sizintisi belirtisi) takibi icin.
 void RovGUI::update_ana_nem(float humidity_pct, float temperature_c) {
+    ana_humidity = humidity_pct;
+    ana_dht_temp = temperature_c;
+    ana_nem_ms = QDateTime::currentMSecsSinceEpoch();
     RovPanel *A = ui.anaRovPanel;
     if (A->lbl_humidity) A->lbl_humidity->setText(QString::number(humidity_pct, 'f', 1) + "%");
     if (A->lbl_dht_temp) A->lbl_dht_temp->setText(QString::number(temperature_c, 'f', 1) + "°C");
@@ -518,16 +553,20 @@ void RovGUI::update_ana_nem(float humidity_pct, float temperature_c) {
 // satiri, bkz. AnaRovBeyin.ino Pil bolumu). %20 ve altinda operatorun gozunden
 // kacmasin diye kirmizi gosterilir.
 void RovGUI::update_ana_battery(float volts, int percent) {
+    ana_battery_v = volts;
+    ana_battery_pct = percent;
+    ana_batt_ms = QDateTime::currentMSecsSinceEpoch();
     RovPanel *A = ui.anaRovPanel;
     A->lbl_voltage->setText(QString::number(volts, 'f', 2) + " V");
     A->lbl_battery->setText(QString::number(percent) + "%");
-    A->lbl_battery->setStyleSheet(percent <= 20 ? "color:#dc2626;font-weight:bold;" : "");
+    A->lbl_battery->setStyleSheet(percent <= 20 ? "color:#ef4444;" : "");
 }
 
 // ESP32'nin "TORPEDO:kalan" satirina karsilik gelir - hangi torpidonun
 // dolu/bos oldugunu operatorun elle takip etmesine gerek kalmasin diye
 // "Torpido Durumu" "Hazır" yerine "kalan/3" seklinde gosterilir.
 void RovGUI::update_ana_torpedo(int remaining) {
+    ana_torpedo_remaining = remaining;
     ui.anaRovPanel->lbl_servo_status->setText(QString("%1/3").arg(remaining));
     if (remaining == 3) {
         for (int i = 0; i < 3; ++i) ana_torpedo_fired[i] = false;
@@ -555,7 +594,7 @@ void RovGUI::recompute_ana_autonomous_mix() {
 // ==================== Mini ROV Bağlantı (ESP32 seri port) ====================
 void RovGUI::toggle_mini_connection() {
     RovPanel *M = ui.miniRovPanel;
-    QString activeStyle = "background-color: #10b981; color: white; border: 2px solid #047857; font-weight: bold; font-size: 13px; border-radius: 4px;";
+    QString activeStyle = "background-color: #3ddc97; color: #0b0c0f; border: none; font-weight: bold; font-size: 12px; border-radius: 10px;";
 
     if (mini_esp_thread) {
         mini_esp_thread->stop();
@@ -583,6 +622,7 @@ void RovGUI::toggle_mini_connection() {
 }
 
 void RovGUI::update_mini_status(const QString &msg) {
+    mini_link_status = msg;
     ui.miniRovPanel->lbl_status->setText("Durum: " + msg);
     log_message("[MİNİ] " + msg, 1);
 }
@@ -592,7 +632,7 @@ void RovGUI::update_mini_armed(bool armed) {
     RovPanel *M = ui.miniRovPanel;
     if (armed) {
         M->btn_stabilize->setText("DISARM Et");
-        M->btn_stabilize->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:1px solid #991b1b;border-radius:4px;font-size:16px;");
+        M->btn_stabilize->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:none;border-radius:12px;font-size:13px;");
         log_message("[MİNİ] ARMED - ESC'ler hazır.", 1);
     } else {
         M->btn_stabilize->setText("ARM Et");
@@ -610,12 +650,12 @@ void RovGUI::toggle_ana_joystick() {
         ana_joy_thread = nullptr;
         A->btn_joy_connect->setText("Kol Bağla");
         A->lbl_pad_status->setText("Durum: Kol Bağlı Değil");
-        A->lbl_pad_status->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        A->lbl_pad_status->setStyleSheet("color: #f87171; font-weight: bold;");
         return;
     }
     if (mini_joy_thread) {
         A->lbl_pad_status->setText("Hata: Kol Diğer Araçta Aktif!");
-        A->lbl_pad_status->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        A->lbl_pad_status->setStyleSheet("color: #f87171; font-weight: bold;");
         log_message("Hata: Kol zaten Mini ROV tarafında bağlı!", 0);
         return;
     }
@@ -637,12 +677,12 @@ void RovGUI::toggle_mini_joystick() {
         mini_joy_thread = nullptr;
         M->btn_joy_connect->setText("Kol Bağla");
         M->lbl_pad_status->setText("Durum: Kol Bağlı Değil");
-        M->lbl_pad_status->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        M->lbl_pad_status->setStyleSheet("color: #f87171; font-weight: bold;");
         return;
     }
     if (ana_joy_thread) {
         M->lbl_pad_status->setText("Hata: Kol Diğer Araçta Aktif!");
-        M->lbl_pad_status->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        M->lbl_pad_status->setStyleSheet("color: #f87171; font-weight: bold;");
         log_message("Hata: Kol zaten Ana ROV tarafında bağlı!", 1);
         return;
     }
@@ -660,9 +700,9 @@ void RovGUI::update_ana_joy_status(const QString &msg) {
     QLabel *lbl = ui.anaRovPanel->lbl_pad_status;
     lbl->setText("Durum: " + msg);
     if (msg.contains("Bağlandı")) {
-        lbl->setStyleSheet("color: #2ecc71; font-weight: bold; font-size: 14px;");
+        lbl->setStyleSheet("color: #3ddc97; font-weight: bold;");
     } else {
-        lbl->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        lbl->setStyleSheet("color: #f87171; font-weight: bold;");
     }
     log_message("[ANA-KOL] " + msg, 0);
 }
@@ -715,9 +755,9 @@ void RovGUI::update_mini_joy_status(const QString &msg) {
     QLabel *lbl = ui.miniRovPanel->lbl_pad_status;
     lbl->setText("Durum: " + msg);
     if (msg.contains("Bağlandı")) {
-        lbl->setStyleSheet("color: #2ecc71; font-weight: bold; font-size: 14px;");
+        lbl->setStyleSheet("color: #3ddc97; font-weight: bold;");
     } else {
-        lbl->setStyleSheet("color: #ef4444; font-weight: bold; font-size: 14px;");
+        lbl->setStyleSheet("color: #f87171; font-weight: bold;");
     }
     log_message("[MİNİ-KOL] " + msg, 1);
 }
@@ -766,6 +806,7 @@ void RovGUI::update_mini_joy_axis(int axis_id, float value) {
 
 // ==================== Kamera Frame ====================
 void RovGUI::update_camera_frame(const QImage &img) {
+    update_frame_stats(img, false);
     QImage disp = img.convertToFormat(QImage::Format_RGB32);
     if (mini_recorder.isOpen()) draw_rec_badge(disp);
     mini_last_frame = disp;
@@ -781,6 +822,9 @@ void RovGUI::update_camera_status(const QString &msg) {
 
 void RovGUI::update_camera_stats(int fps, float kbps, int w, int h) {
     mini_cam_fps = fps;
+    mini_cam_kbps = kbps;
+    mini_cam_w = w;
+    mini_cam_h = h;
     RovPanel *M = ui.miniRovPanel;
     M->lbl_cam_fps->setText(QString("FPS: %1").arg(fps));
     M->lbl_cam_bitrate->setText(QString("Veri Hızı: %1 KB/s").arg(kbps, 0, 'f', 1));
@@ -788,6 +832,7 @@ void RovGUI::update_camera_stats(int fps, float kbps, int w, int h) {
 }
 
 void RovGUI::update_anarov_frame(const QImage &img) {
+    update_frame_stats(img, true);
     QImage disp = img.convertToFormat(QImage::Format_RGB32);
     draw_ana_hud(disp);
     ana_last_frame = disp; // snapshot HUD'lu kareyi alir
@@ -809,6 +854,9 @@ void RovGUI::update_anarov_status(const QString &msg) {
 
 void RovGUI::update_anarov_stats(int fps, float kbps, int w, int h) {
     ana_cam_fps = fps;
+    ana_cam_kbps = kbps;
+    ana_cam_w = w;
+    ana_cam_h = h;
     RovPanel *A = ui.anaRovPanel;
     A->lbl_cam_fps->setText(QString("FPS: %1").arg(fps));
     A->lbl_cam_bitrate->setText(QString("Veri Hızı: %1 KB/s").arg(kbps, 0, 'f', 1));
@@ -1050,7 +1098,7 @@ void RovGUI::toggle_ana_record() {
         return;
     }
     A->btn_record->setText("⏹ Durdur");
-    A->btn_record->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border-radius:4px;");
+    A->btn_record->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:none;border-radius:12px;");
     log_message("[ANA] Video kaydı başladı: " + path, 0);
 }
 
@@ -1076,7 +1124,7 @@ void RovGUI::toggle_mini_record() {
         return;
     }
     M->btn_record->setText("⏹ Durdur");
-    M->btn_record->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border-radius:4px;");
+    M->btn_record->setStyleSheet("background-color:#dc2626;color:white;font-weight:bold;border:none;border-radius:12px;");
     log_message("[MİNİ] Video kaydı başladı: " + path, 1);
 }
 
@@ -1095,6 +1143,7 @@ void RovGUI::read_cam_ping() {
     QString text = QString::fromUtf8(data);
     QRegExp re("time=([0-9.]+) ms");
     if (re.indexIn(text) >= 0) {
+        mini_ping_ms = qRound(re.cap(1).toDouble());
         ui.miniRovPanel->lbl_cam_ping->setText("Ping: " + re.cap(1) + " ms");
     }
 }
@@ -1105,6 +1154,7 @@ void RovGUI::read_anarov_ping() {
     QString text = QString::fromUtf8(data);
     QRegExp re("time=([0-9.]+) ms");
     if (re.indexIn(text) >= 0) {
+        ana_ping_ms = qRound(re.cap(1).toDouble());
         ui.anaRovPanel->lbl_cam_ping->setText("Ping: " + re.cap(1) + " ms");
     }
 }
@@ -1218,6 +1268,7 @@ void RovGUI::on_global_emergency() {
 }
 
 void RovGUI::on_emergency_ana() {
+    cancel_llm_sequence("acil durdurma");
     apply_ana_motor_mix(0, 0, 0, 0);
     if (ana_esp_thread) ana_esp_thread->disarm();
     log_message("[ANA] ACİL DURDURMA tetiklendi! DISARM gönderildi.", 0);
@@ -1276,13 +1327,13 @@ void RovGUI::on_autonomous_ana() {
     ana_stabilize = true;
     if (ui.anaRovPanel->lbl_stabilize_status) {
         ui.anaRovPanel->lbl_stabilize_status->setText("Açık");
-        ui.anaRovPanel->lbl_stabilize_status->setStyleSheet("color:#2ecc71;font-weight:bold;font-size:14px;");
+        ui.anaRovPanel->lbl_stabilize_status->setStyleSheet("color:#3ddc97;font-weight:bold;");
     }
     ana_depth_target = ana_current_depth;
     set_led(ui.anaRovPanel->led_lamp_on, true);
     set_led(ui.anaRovPanel->led_lamp_off, false);
     ui.anaRovPanel->lbl_lamp_status->setText("Otonom");
-    ui.anaRovPanel->lbl_lamp_status->setStyleSheet("color:#2ecc71;font-weight:bold;font-size:14px;");
+    ui.anaRovPanel->lbl_lamp_status->setStyleSheet("color:#3ddc97;font-weight:bold;");
 
     // Otonom moda gecerken elde kalan son manuel komutu notrle: yoksa heartbeat
     // (bkz. send_motor_heartbeat) eski manuel hareketi otonom modda da göndermeye
@@ -1301,8 +1352,8 @@ void RovGUI::on_manual_ana() {
     set_led(ui.anaRovPanel->led_lamp_off, !ana_stabilize);
     ui.anaRovPanel->lbl_lamp_status->setText(ana_stabilize ? "Açık" : "Kapalı");
     ui.anaRovPanel->lbl_lamp_status->setStyleSheet(ana_stabilize
-        ? "color:#2ecc71;font-weight:bold;font-size:14px;"
-        : "color:#c0392b;font-weight:bold;font-size:14px;");
+        ? "color:#3ddc97;font-weight:bold;"
+        : "color:#f87171;font-weight:bold;");
     // Otonom moddan cikarken kalan otonom itkiyi (ornegin derinlik-sabitleme
     // duzeltmesi) sifirla - aksi halde kumanda o an notrde olsa bile motorlar
     // bir sonraki gercek eksen hareketine kadar eski otonom komutta kalirdi.
@@ -1325,19 +1376,19 @@ void RovGUI::set_stabilize_mode_ana(bool enabled) {
     set_led(ui.anaRovPanel->led_lamp_off, !ana_stabilize);
     ui.anaRovPanel->lbl_lamp_status->setText(ana_stabilize ? "Açık" : "Kapalı");
     ui.anaRovPanel->lbl_lamp_status->setStyleSheet(ana_stabilize
-        ? "color:#2ecc71;font-weight:bold;font-size:14px;"
-        : "color:#c0392b;font-weight:bold;font-size:14px;");
+        ? "color:#3ddc97;font-weight:bold;"
+        : "color:#f87171;font-weight:bold;");
     if (ana_stabilize) {
         if (lbl) {
             lbl->setText("Açık");
-            lbl->setStyleSheet("color:#2ecc71;font-weight:bold;font-size:14px;");
+            lbl->setStyleSheet("color:#3ddc97;font-weight:bold;");
         }
         log_message("[ANA] Sabitleme modu AÇILDI (IMU destekli dengeleme).", 0);
         show_screen_warning("Sabitleme modu açıldı: IMU destekli dengeleme aktif.");
     } else {
         if (lbl) {
             lbl->setText("Kapalı");
-            lbl->setStyleSheet("color:#c0392b;font-weight:bold;font-size:14px;");
+            lbl->setStyleSheet("color:#f87171;font-weight:bold;");
         }
         log_message("[ANA] Sabitleme modu KAPANDI (%100 manuel).", 0);
         show_screen_warning("Sabitleme modu kapandı: %100 manuel kontrol.");
@@ -1400,7 +1451,7 @@ void RovGUI::on_lamp_on_mini() {
     set_led(ui.miniRovPanel->led_lamp_on, true);
     set_led(ui.miniRovPanel->led_lamp_off, false);
     ui.miniRovPanel->lbl_lamp_status->setText("Açık");
-    ui.miniRovPanel->lbl_lamp_status->setStyleSheet("color:#2ecc71;font-weight:bold;font-size:14px;");
+    ui.miniRovPanel->lbl_lamp_status->setStyleSheet("color:#3ddc97;font-weight:bold;");
     log_message("[MİNİ] Lamba Açıldı (not: ayrı lamba çıkışı bu ESP32 kartında tanımlı değil, sadece arayüz durumu)", 1);
 }
 
@@ -1409,7 +1460,7 @@ void RovGUI::on_lamp_off_mini() {
     set_led(ui.miniRovPanel->led_lamp_on, false);
     set_led(ui.miniRovPanel->led_lamp_off, true);
     ui.miniRovPanel->lbl_lamp_status->setText("Kapalı");
-    ui.miniRovPanel->lbl_lamp_status->setStyleSheet("color:#c0392b;font-weight:bold;font-size:14px;");
+    ui.miniRovPanel->lbl_lamp_status->setStyleSheet("color:#f87171;font-weight:bold;");
     log_message("[MİNİ] Lamba Kapatıldı", 1);
 }
 
@@ -1419,7 +1470,7 @@ void RovGUI::reset_labels(RovPanel *panel) {
     panel->lbl_pitch->setText("---");
     panel->lbl_yaw->setText("---");
     panel->lbl_alt->setText("---");
-    panel->lbl_heading->setText("---");
+    panel->compass->clear_heading();
     panel->lbl_speed->setText("---");
     panel->lbl_voltage->setText("---");
     panel->lbl_battery->setText("---");
@@ -1440,26 +1491,26 @@ void RovGUI::set_led(QLabel *led, bool on) {
         // led is the Green LED, redPartner is the Red LED
         if (on) {
             // Active state: Green LED is bright, Red LED is dim
-            led->setStyleSheet("background-color: #2ecc71; border: 2px solid #27ae60; border-radius: 7px;");
-            redPartner->setStyleSheet("background-color: #2e1515; border: 2px solid #1f0d0d; border-radius: 7px;");
+            led->setStyleSheet("background-color: #3ddc97; border-radius: 4px;");
+            redPartner->setStyleSheet("background-color: #3a1a1d; border-radius: 4px;");
         } else {
             // Inactive state: Green LED is dim, Red LED is bright
-            led->setStyleSheet("background-color: #152e1a; border: 2px solid #0d1f11; border-radius: 7px;");
-            redPartner->setStyleSheet("background-color: #e74c3c; border: 2px solid #c0392b; border-radius: 7px;");
+            led->setStyleSheet("background-color: #173a2c; border-radius: 4px;");
+            redPartner->setStyleSheet("background-color: #ef4444; border-radius: 4px;");
         }
     } else {
         // Single LED (e.g. Lamp Aç/Kapa separate LEDs)
         if (isGreen) {
             if (on) {
-                led->setStyleSheet("background-color: #2ecc71; border: 2px solid #27ae60; border-radius: 8px;");
+                led->setStyleSheet("background-color: #3ddc97; border-radius: 4px;");
             } else {
-                led->setStyleSheet("background-color: #152e1a; border: 2px solid #0d1f11; border-radius: 8px;");
+                led->setStyleSheet("background-color: #173a2c; border-radius: 4px;");
             }
         } else {
             if (on) {
-                led->setStyleSheet("background-color: #e74c3c; border: 2px solid #c0392b; border-radius: 8px;");
+                led->setStyleSheet("background-color: #ef4444; border-radius: 4px;");
             } else {
-                led->setStyleSheet("background-color: #2e1515; border: 2px solid #1f0d0d; border-radius: 8px;");
+                led->setStyleSheet("background-color: #3a1a1d; border-radius: 4px;");
             }
         }
     }
@@ -1480,10 +1531,10 @@ void RovGUI::set_led(QLabel *led, bool on) {
 
     if (panel) {
         // High-tech, glowing active buttons, premium dark inactive buttons
-        QString activeStyle = "background-color: #10b981; color: white; border: 2px solid #047857; font-weight: bold; font-size: 13px; border-radius: 4px;";
-        QString inactiveStyle = "background-color: #334155; color: white; border: 1px solid #1e293b; font-weight: bold; font-size: 13px; border-radius: 4px;";
-        QString lampOnActiveStyle = "background-color: #fbbf24; color: #111827; border: 2px solid #d97706; font-weight: bold; font-size: 13px; border-radius: 4px;";
-        QString lampOffActiveStyle = "background-color: #ef4444; color: white; border: 2px solid #b91c1c; font-weight: bold; font-size: 13px; border-radius: 4px;";
+        QString activeStyle = "background-color: #3ddc97; color: #0b0c0f; border: none; font-weight: bold; font-size: 12px; border-radius: 10px;";
+        QString inactiveStyle = "background-color: #202127; color: #e9eaee; border: 1px solid #2a2b33; font-weight: bold; font-size: 12px; border-radius: 10px;";
+        QString lampOnActiveStyle = "background-color: #f2c14e; color: #0b0c0f; border: none; font-weight: bold; font-size: 12px; border-radius: 10px;";
+        QString lampOffActiveStyle = "background-color: #ef4444; color: white; border: none; font-weight: bold; font-size: 12px; border-radius: 10px;";
 
         if (led == panel->led_autonomous) {
             if (panel->btn_autonomous) {
@@ -1508,20 +1559,5 @@ void RovGUI::set_led(QLabel *led, bool on) {
         } else if (led == panel->led_lamp_off) {
             panel->btn_lamp_off->setStyleSheet(on ? lampOffActiveStyle : inactiveStyle);
         }
-    }
-}
-
-void RovGUI::toggle_theme() {
-    dark_mode = !dark_mode;
-    ui.apply_styles(this, dark_mode);
-    ui.apply_styles(centralWidget(), dark_mode);
-    if (dark_mode) {
-        ui.btn_theme->setText("☀️ Aydınlık Mod");
-        ui.btn_theme->setStyleSheet("font-size: 13px; font-weight: bold; background-color: #e2e8f0; color: #0b0f19; border: none; border-radius: 4px; padding: 6px 12px;");
-        log_message("Koyu Tema Aktif Edildi.");
-    } else {
-        ui.btn_theme->setText("🌙 Koyu Mod");
-        ui.btn_theme->setStyleSheet("font-size: 13px; font-weight: bold; background-color: #334155; color: white; border: none; border-radius: 4px; padding: 6px 12px;");
-        log_message("Aydınlık Tema Aktif Edildi.");
     }
 }

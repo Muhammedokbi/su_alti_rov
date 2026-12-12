@@ -26,8 +26,8 @@ const MotorPos kMotorPositions[8] = {
 MotorDiagramWidget::MotorDiagramWidget(QWidget *parent)
     : QWidget(parent), neutralUs(DEFAULT_NEUTRAL_US) {
     pulses = neutralUs;
-    setMinimumSize(150, 150);
-    setMaximumSize(220, 220);
+    setMinimumSize(130, 130);
+    setMaximumSize(190, 190);
 }
 
 void MotorDiagramWidget::set_motor_pulses(const std::array<int, 8> &pulses_us,
@@ -55,12 +55,12 @@ void MotorDiagramWidget::paintEvent(QPaintEvent *) {
          << QPointF(w * 0.96, h * 0.28) << QPointF(w * 0.96, h * 0.72)
          << QPointF(w * 0.70, h * 0.96) << QPointF(w * 0.30, h * 0.96)
          << QPointF(w * 0.04, h * 0.72) << QPointF(w * 0.04, h * 0.28);
-    painter.setBrush(QColor(110, 114, 122));
-    painter.setPen(QPen(QColor(45, 48, 54), 2));
+    painter.setBrush(QColor(34, 35, 41));
+    painter.setPen(QPen(QColor(62, 64, 74), 2));
     painter.drawPolygon(body);
 
     // On gosterge ucgeni
-    painter.setBrush(QColor(230, 80, 60));
+    painter.setBrush(QColor(242, 193, 78));
     painter.setPen(Qt::NoPen);
     QPolygonF frontTri;
     frontTri << QPointF(w * 0.5, h * 0.02) << QPointF(w * 0.42, h * 0.15) << QPointF(w * 0.58, h * 0.15);
@@ -78,17 +78,17 @@ void MotorDiagramWidget::paintEvent(QPaintEvent *) {
         QColor color;
         if (pulse > neutral + 15) {
             double t = std::min(1.0, double(pulse - neutral) / double(MAX_US - neutral));
-            color = QColor(30, static_cast<int>(140 + 90 * t), 70); // notrden ileriye: yesil
+            color = QColor(40, static_cast<int>(150 + 80 * t), 110); // notrden ileriye: yesil
         } else if (pulse < neutral - 15) {
             double t = std::min(1.0, double(neutral - pulse) / double(neutral - MIN_US));
             color = QColor(static_cast<int>(200 + 40 * t), static_cast<int>(110 - 40 * t), 30); // geri: turuncu/kirmizi
         } else {
-            color = QColor(150, 154, 160); // notr: gri
+            color = QColor(78, 80, 92); // notr: gri
         }
 
         QPointF center(w * mp.fx, h * mp.fy);
         painter.setBrush(color);
-        painter.setPen(QPen(QColor(30, 30, 30), 2));
+        painter.setPen(QPen(QColor(16, 16, 20), 2));
         painter.drawEllipse(center, r, r);
 
         painter.setPen(Qt::white);
@@ -110,7 +110,7 @@ void MotorDiagramWidget::paintEvent(QPaintEvent *) {
 
             // Dolu daireyi hale ustunde tekrar ciz, altta kalmasin
             painter.setBrush(color);
-            painter.setPen(QPen(QColor(30, 30, 30), 2));
+            painter.setPen(QPen(QColor(16, 16, 20), 2));
             painter.drawEllipse(center, r, r);
             painter.setPen(Qt::white);
             painter.drawText(QRectF(center.x() - r, center.y() - r, r * 2, r * 2),

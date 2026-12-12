@@ -13,6 +13,7 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt5 COMPONENTS Core Gui Widgets Network SerialPort REQUIRED)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_compile_definitions(ROV_LLM_DIR="${CMAKE_CURRENT_SOURCE_DIR}/LLM")
 
 # Kaynak dosyalar - her sinif kendi basligi/dosyasinda (bkz. include/ ve src/)
 add_executable(su_alti_rov
@@ -23,6 +24,10 @@ add_executable(su_alti_rov
     src/ColorPickerButton.cpp
     src/AttitudeIndicator.cpp
     src/MotorDiagramWidget.cpp
+    src/CompassWidget.cpp
+    src/LlmBridge.cpp
+    src/RovGUI_Llm.cpp
+    src/LlmPage.cpp
     src/MotorMixer.cpp
     src/RovSettings.cpp
     src/SettingsDialog.cpp
@@ -37,6 +42,10 @@ add_executable(su_alti_rov
     include/ColorPickerButton.hpp
     include/AttitudeIndicator.hpp
     include/MotorDiagramWidget.hpp
+    include/CompassWidget.hpp
+    include/LlmBridge.hpp
+    include/LlmPage.hpp
+    include/ImuCorrection.hpp
     include/MotorMixer.hpp
     include/RovSettings.hpp
     include/SettingsDialog.hpp
@@ -62,3 +71,9 @@ add_executable(test_motor_mixer
     src/MotorMixer.cpp
 )
 add_test(NAME motor_mixer COMMAND test_motor_mixer)
+
+add_executable(test_imu_correction
+    tests/test_imu_correction.cpp
+)
+target_include_directories(test_imu_correction PRIVATE include)
+add_test(NAME imu_correction COMMAND test_imu_correction)

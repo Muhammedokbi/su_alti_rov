@@ -1,0 +1,44 @@
+alive_check	hayattamisin
+alive_check	orada mısın hâlâ
+greeting	selamlar
+how_are_you	nasılsın bakalım
+status_report	sualtı ne durumda
+status_report	genel olarak neler oluyor
+status_report	sistem nasıl
+imu_report	araç yalpalıyor mu
+imu_report	roll pitch kaç derece
+imu_report	IMU hareketlerini söyle
+imu_report	ne kadar yatık duruyoruz
+camera_report	kameradaki görüntü nasıl
+camera_report	görüntü bulanık mı
+battery_report	pilin yüzde kaçı kaldı
+battery_report	batarya bitiyor mu
+depth_report	şu an kaç metredeyiz
+depth_report	ne kadar derine indik
+torpedo_report	geriye kaç torpido var
+torpedo_report	torpidolar hazır mı
+problems_report	yazılımda bir hata var mı
+problems_report	sistemde sıkıntı var mı
+problems_report	bağlantıda problem var mı
+help	hangi komutları verebilirim
+fire_torpedo_sequence	torpidoları sırayla ateşle
+fire_torpedo_sequence	hepsini art arda at
+fire_torpedo_sequence	sırayla fırlat torpidoları
+fire_torpedo	birinci torpidoyu ateşle
+fire_torpedo	torpido 2 ateş
+arm	motorları aktif hale getir
+disarm	motorları devre dışı bırak
+emergency_stop	hemen durdur
+emergency_stop	acil durdur
+autonomous	otonom moda geç
+manual	manuel moda dön
+stabilize_on	dengelemeyi aç
+stabilize_off	dengelemeyi kapat
+none	bugün hava nasıl
+none	bana bir fıkra anlat
+none	futbol maçı kaç kaç bitti
+none	akşam yemeğinde ne yesem
+none	python ile liste nasıl sıralanır
+none	dolar kuru ne kadar
+none	bana bir şiir yaz
+none	türkiye'nin başkenti neresi

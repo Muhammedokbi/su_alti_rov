@@ -1,0 +1,309 @@
+{
+  "intents": [
+    {
+      "name": "status_report",
+      "kind": "report",
+      "examples": [
+        "su altı ne durumda",
+        "genel durum nedir",
+        "sistem durumunu söyle",
+        "ROV nasıl gidiyor",
+        "durum raporu ver",
+        "her şey yolunda mı",
+        "genel bir özet geç",
+        "şu an neler oluyor"
+      ]
+    },
+    {
+      "name": "imu_report",
+      "kind": "report",
+      "examples": [
+        "IMU durumu nedir",
+        "eğim ne kadar",
+        "roll ve pitch değerleri kaç",
+        "araç dengede mi",
+        "ROV yalpalıyor mu",
+        "IMU hareketlerini anlat",
+        "yönelim bilgisini söyle",
+        "hangi yöne bakıyoruz",
+        "sallanıyor muyuz",
+        "denge nasıl",
+        "araç yan yatmış mı",
+        "eğim açısı kaç derece",
+        "burun yukarı mı aşağı mı"
+      ]
+    },
+    {
+      "name": "camera_report",
+      "kind": "report",
+      "examples": [
+        "kamera nasıl çalışıyor",
+        "görüntü durumu nedir",
+        "kameradan ne görüyorsun",
+        "kamera bağlı mı",
+        "görüntü kalitesi nasıl",
+        "kamera akıyor mu",
+        "görüntü karanlık mı",
+        "video akışı düzgün mü"
+      ]
+    },
+    {
+      "name": "battery_report",
+      "kind": "report",
+      "examples": [
+        "pil ne durumda",
+        "batarya yüzde kaç",
+        "voltaj kaç volt",
+        "şarj ne kadar kaldı",
+        "pil bitmek üzere mi",
+        "enerji durumu nedir"
+      ]
+    },
+    {
+      "name": "depth_report",
+      "kind": "report",
+      "examples": [
+        "kaç metre derindeyiz",
+        "derinlik nedir",
+        "şu an hangi derinlikteyiz",
+        "yüzeye uzaklık ne kadar",
+        "dikey hız kaç",
+        "batıyor muyuz"
+      ]
+    },
+    {
+      "name": "torpedo_report",
+      "kind": "report",
+      "examples": [
+        "kaç torpido kaldı",
+        "torpido durumu nedir",
+        "hangi torpidolar ateşlendi",
+        "torpidolar hazır mı",
+        "torpido sayısı kaç"
+      ]
+    },
+    {
+      "name": "problems_report",
+      "kind": "report",
+      "examples": [
+        "yazılımsal bir sorun var mı",
+        "hata var mı",
+        "sorunları listele",
+        "bir problem mi var",
+        "uyarılar neler",
+        "neden çalışmıyor",
+        "arıza var mı",
+        "bağlantı sorunu var mı",
+        "ne gibi sıkıntılar var"
+      ]
+    },
+    {
+      "name": "help",
+      "kind": "report",
+      "examples": [
+        "neler yapabilirsin",
+        "yardım",
+        "hangi komutları anlıyorsun",
+        "sana ne sorabilirim",
+        "ne işe yararsın"
+      ]
+    },
+    {
+      "name": "fire_torpedo_sequence",
+      "kind": "command",
+      "action": "fire_torpedo_sequence",
+      "examples": [
+        "torpidoları sırayla ateşle",
+        "tüm torpidoları art arda fırlat",
+        "hepsini sırayla at",
+        "torpidoları sıra ile ateşle",
+        "üç torpidoyu peş peşe ateşle",
+        "bütün torpidoları sırasıyla gönder",
+        "sırayla ateş et"
+      ]
+    },
+    {
+      "name": "fire_torpedo",
+      "kind": "command",
+      "action": "fire_torpedo",
+      "examples": [
+        "bir numaralı torpidoyu ateşle",
+        "ikinci torpidoyu fırlat",
+        "üçüncü torpido ateş",
+        "torpido 1'i at",
+        "2 numaralı torpidoyu ateşle",
+        "torpido 3 fırlat",
+        "tek bir torpido ateşle"
+      ]
+    },
+    {
+      "name": "arm",
+      "kind": "command",
+      "action": "arm",
+      "examples": [
+        "motorları arm et",
+        "ARM yap",
+        "sistemi silahlandır",
+        "motorları aktif et",
+        "ESC'leri arm et"
+      ]
+    },
+    {
+      "name": "disarm",
+      "kind": "command",
+      "action": "disarm",
+      "examples": [
+        "disarm et",
+        "motorları kapat",
+        "motorlara giden sinyali kes",
+        "sistemi devre dışı bırak"
+      ]
+    },
+    {
+      "name": "emergency_stop",
+      "kind": "command",
+      "action": "emergency_stop",
+      "examples": [
+        "acil dur",
+        "acil durdurma",
+        "hemen dur",
+        "her şeyi durdur",
+        "tüm motorları hemen durdur",
+        "stop",
+        "dur dur dur"
+      ]
+    },
+    {
+      "name": "autonomous",
+      "kind": "command",
+      "action": "autonomous",
+      "examples": [
+        "otonom moda geç",
+        "otonom moda al",
+        "kendi kendine derinlik tut",
+        "otomatik moda geç",
+        "derinlik sabitlemeyi aç"
+      ]
+    },
+    {
+      "name": "manual",
+      "kind": "command",
+      "action": "manual",
+      "examples": [
+        "manuel moda geç",
+        "elle kontrole dön",
+        "otonomu kapat",
+        "manuel kontrole al"
+      ]
+    },
+    {
+      "name": "stabilize_on",
+      "kind": "command",
+      "action": "stabilize_on",
+      "examples": [
+        "IMU dengelemeyi aç",
+        "dengelemeyi etkinleştir",
+        "stabilizasyonu aç",
+        "sabitleme modunu aç"
+      ]
+    },
+    {
+      "name": "stabilize_off",
+      "kind": "command",
+      "action": "stabilize_off",
+      "examples": [
+        "IMU dengelemeyi kapat",
+        "dengelemeyi devre dışı bırak",
+        "stabilizasyonu kapat",
+        "sabitleme modunu kapat"
+      ]
+    },
+    {
+      "name": "alive_check",
+      "kind": "chat",
+      "reply": "Buradayım, sistemi izliyorum.",
+      "examples": [
+        "hayattamısın",
+        "orada mısın",
+        "buradamısın",
+        "duyuyor musun",
+        "çalışıyor musun",
+        "uyanık mısın",
+        "sen hâlâ orada mısın",
+        "hayatta mısın"
+      ]
+    },
+    {
+      "name": "greeting",
+      "kind": "chat",
+      "reply": "Merhaba, ROV sistemi hazır. Ne öğrenmek istersin?",
+      "examples": [
+        "merhaba",
+        "selam",
+        "günaydın",
+        "iyi akşamlar",
+        "naber",
+        "hey"
+      ]
+    },
+    {
+      "name": "how_are_you",
+      "kind": "chat",
+      "reply": "Sistemler çalışıyor, ben de gayet iyiyim. Durumu özetlememi ister misin?",
+      "examples": [
+        "nasılsın",
+        "iyi misin",
+        "ne haber",
+        "keyfin nasıl",
+        "bugün nasıl gidiyor"
+      ]
+    },
+    {
+      "name": "identity",
+      "kind": "chat",
+      "reply": "Ben bu su altı ROV'unun asistanıyım: telemetriyi izler, durumu raporlar ve izin verilen komutları uygularım.",
+      "examples": [
+        "sen kimsin",
+        "adın ne",
+        "kendini tanıt",
+        "sen nesin",
+        "ne yapıyorsun"
+      ]
+    },
+    {
+      "name": "thanks",
+      "kind": "chat",
+      "reply": "Rica ederim, her zaman buradayım.",
+      "examples": [
+        "teşekkürler",
+        "sağ ol",
+        "eyvallah",
+        "çok iyi",
+        "harikasın",
+        "tamam çok güzel"
+      ]
+    },
+    {
+      "name": "off_topic",
+      "kind": "offtopic",
+      "examples": [
+        "hava durumu nasıl olacak",
+        "bir fıkra söyle",
+        "maç sonucu ne oldu",
+        "yemek tarifi ver",
+        "bana kod yaz",
+        "döviz kuru kaç",
+        "şiir yaz bana",
+        "tarihte ne olmuştu",
+        "film önerir misin",
+        "müzik öner",
+        "matematik sorusu çöz",
+        "bugün hava nasıl",
+        "en sevdiğin renk ne",
+        "bana bir hikaye anlat",
+        "ülkelerin başkentleri",
+        "alışveriş listesi hazırla"
+      ]
+    }
+  ]
+}
