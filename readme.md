@@ -4,6 +4,7 @@ ESP32 tabanlı su altı ROV (Ana ROV + Mini ROV, her biri 8 motorlu) için Qt5/C
 Her iki ROV'un motor kontrol kartıyla (ESP32, bkz. `SuAltiEsp32AnaRov/sualtiesp.ino`) basit bir
 metin tabanlı seri protokol üzerinden haberleşir, MJPEG ve WebSocket kamera akışlarını gösterir,
 Linux joystick'ten anlık komutlar üretir.
+![Diyagram](<assets/muhammedokbi-su_alti_rov-diagram.png>)
 
 > **Not:** Proje daha önce Pixhawk + MAVLink tabanlıydı. Artık MAVLink/Pixhawk tamamen kaldırıldı;
 > her iki ROV da doğrudan ESP32 üzerinden 8 motor ile kontrol ediliyor. Bu yüzden Yönelim/VFR HUD/
